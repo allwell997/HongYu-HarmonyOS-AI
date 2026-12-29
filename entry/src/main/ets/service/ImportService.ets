@@ -78,10 +78,9 @@ export class ImportService {
     // zlib.decompressFile 要求输入文件以 .zip 结尾；非 ZIP 文件只是按文本读取，
     // 使用 .zip 后缀不会影响内容识别。
     const tempFile: string = `${tempBase}.zip`;
-    this.copyUriToFile(uri, tempFile);
-
-    const kind: string = this.detectKind(tempFile);
     try {
+      await this.copyUriToFile(uri, tempFile);
+      const kind: string = this.detectKind(tempFile);
       if (kind === 'zip') {
         return await this.importZip(context, tempFile, tempBase);
       }
@@ -99,21 +98,21 @@ export class ImportService {
     return error.code === 13900042;
   }
 
-  private copyUriToFile(uri: string, destPath: string): void {
-    const source = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+  private async copyUriToFile(uri: string, destPath: string): Promise<void> {
+    const source: fs.File = await fs.open(uri, fs.OpenMode.READ_ONLY);
     try {
-      const size = fs.statSync(source.fd).size;
+      const size: number = (await fs.stat(source.fd)).size;
       if (size > 200 * 1024 * 1024) {
         throw new Error('文件超过 200 MB，暂不支持在手机上导入这么大的导出包。');
       }
-      const dest = fs.openSync(destPath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+      const dest: fs.File = await fs.open(destPath, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
       try {
-        fs.copyFileSync(source.fd, dest.fd);
+        await fs.copyFile(source.fd, dest.fd);
       } finally {
-        fs.closeSync(dest);
+        await fs.close(dest);
       }
     } finally {
-      fs.closeSync(source);
+      await fs.close(source);
     }
   }
 
