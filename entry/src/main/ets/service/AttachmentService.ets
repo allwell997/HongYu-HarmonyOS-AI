@@ -57,8 +57,8 @@ export class AttachmentService {
 
   async saveCompressed(context: common.UIAbilityContext, sourceUri: string, index: number): Promise<string> {
     const dir: string = `${context.filesDir}/chat_images`;
-    if (!fs.accessSync(dir)) {
-      fs.mkdirSync(dir);
+    if (!(await fs.access(dir))) {
+      await fs.mkdir(dir);
     }
 
     let sourceFile: fs.File | undefined = undefined;
@@ -68,7 +68,7 @@ export class AttachmentService {
     try {
       // Picker 返回的 URI（尤其是相机结果的 file://media/...）不能总被
       // ImageSource 当普通路径打开；先拿只读文件描述符再解码最稳妥。
-      sourceFile = fs.openSync(sourceUri, fs.OpenMode.READ_ONLY);
+      sourceFile = await fs.open(sourceUri, fs.OpenMode.READ_ONLY);
       imageSource = image.createImageSource(sourceFile.fd);
       const info: image.ImageInfo = await imageSource.getImageInfo();
       const srcWidth: number = info.size.width > 0 ? info.size.width : 1080;
@@ -93,11 +93,11 @@ export class AttachmentService {
       const compressed: ArrayBuffer = await packer.packing(pixelMap, packOptions);
       const fileName: string = `${Date.now()}_${index}_${Math.floor(Math.random() * 1000)}.jpg`;
       const path: string = `${dir}/${fileName}`;
-      const file = fs.openSync(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
+      const file: fs.File = await fs.open(path, fs.OpenMode.CREATE | fs.OpenMode.READ_WRITE | fs.OpenMode.TRUNC);
       try {
-        fs.writeSync(file.fd, compressed);
+        await fs.write(file.fd, compressed);
       } finally {
-        fs.closeSync(file);
+        await fs.close(file);
       }
       return path;
     } catch (error) {
@@ -113,7 +113,7 @@ export class AttachmentService {
         await imageSource.release();
       }
       if (sourceFile) {
-        fs.closeSync(sourceFile);
+        await fs.close(sourceFile);
       }
       await packer.release();
     }
